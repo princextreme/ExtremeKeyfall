@@ -37,10 +37,23 @@ export function setSensitivity(v) { if (mic.input) mic.input.sensitivity = v; }
 
 // ---- MIDI keyboards ----
 export const midi = { status: 'off', devices: [] };
-export async function startMidi() {
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+/**
+ * Connect MIDI keyboards. With ask=false (the default) this never shows a permission
+ * prompt: it only connects when the browser already allowed MIDI. The Mic & Keyboard
+ * screen's "Find my keyboard" button asks.
+ */
+export async function startMidi({ ask = false } = {}) {
   if (!navigator.requestMIDIAccess) { midi.status = 'unsupported'; return false; }
+  if (midi.status === 'on') return true;
+  if (!ask) {
+    try {
+      const perm = await withTimeout(navigator.permissions.query({ name: 'midi' }), 800);
+      if (perm.state !== 'granted') return false;
+    } catch { return false; }
+  }
   try {
-    const access = await navigator.requestMIDIAccess();
+    const access = await withTimeout(navigator.requestMIDIAccess(), ask ? 60000 : 1500);
     const hook = () => {
       midi.devices = [];
       access.inputs.forEach((inp) => {
@@ -58,7 +71,7 @@ export async function startMidi() {
     access.onstatechange = hook;
     hook();
     return midi.devices.length > 0;
-  } catch { midi.status = 'denied'; return false; }
+  } catch (e) { midi.status = e && e.message === 'timeout' ? 'off' : 'denied'; return false; }
 }
 const offListeners = new Set();
 const deviceListeners = new Set();

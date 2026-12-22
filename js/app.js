@@ -372,7 +372,7 @@ screens.play = (arg) => {
   $('#start-btn').onclick = async () => {
     audio.getCtx();
     $('#start-btn').disabled = true;
-    if (st.mode !== 'listen') await setupInput();
+    if (st.mode !== 'listen') { $('#start-hint').textContent = '🎤 If the browser asks to use the microphone, press Allow.'; await setupInput(); }
     $('#start-btn').disabled = false;
     $('#start-ov').classList.add('hidden');
     $('#more').classList.add('hidden');
@@ -648,8 +648,8 @@ screens.mic = () => {
       tick();
     } else toast(input.mic.error, 4000);
   };
-  const showMidi = () => { $('#midi-list').textContent = input.midi.status === 'on' ? '✅ Connected: ' + input.midi.devices.join(', ') : input.midi.status === 'unsupported' ? 'This browser has no MIDI support. Try Chrome or Edge.' : input.midi.status === 'none' ? 'No keyboard found. Check the cable and switch it on.' : ''; };
-  $('#midi-start').onclick = async () => { await input.startMidi(); showMidi(); };
+  const showMidi = () => { $('#midi-list').textContent = input.midi.status === 'on' ? '✅ Connected: ' + input.midi.devices.join(', ') : input.midi.status === 'unsupported' ? 'This browser has no MIDI support. Try Chrome or Edge.' : input.midi.status === 'none' ? 'No keyboard found. Check the cable and switch it on.' : input.midi.status === 'denied' ? 'MIDI was blocked. Allow it in the browser address bar and try again.' : ''; };
+  $('#midi-start').onclick = async () => { await input.startMidi({ ask: true }); showMidi(); };
   const offDev = input.onDevices(showMidi);
   onLeave(() => { cancelAnimationFrame(raf); off(); offDev(); stopListening(); });
 };
