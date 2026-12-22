@@ -1,6 +1,6 @@
 // The two ways to see a song: falling notes (like a game) and real sheet music.
-import { layoutKeys, drawKeyboard, roundRect, fingerBadge, HAND_COLORS, label, shade } from './keyboard.js?v=3';
-import { whiteIndex, isBlack } from './music.js?v=3';
+import { layoutKeys, drawKeyboard, roundRect, fingerBadge, HAND_COLORS, label, shade } from './keyboard.js?v=4';
+import { whiteIndex, isBlack } from './music.js?v=4';
 
 export function fitCanvas(canvas) {
   const dpr = Math.min(2, window.devicePixelRatio || 1);

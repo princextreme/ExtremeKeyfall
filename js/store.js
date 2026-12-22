@@ -5,12 +5,14 @@ const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD in loc
 const defaults = () => ({
   profiles: [],
   current: null,
-  settings: { sensitivity: 0.6, latencyMs: 120, octaveFriendly: false, noteLabels: 'letters', view: 'falling', volume: 0.8, dailyGoalMin: 10, unlockAll: false, inputMode: 'auto' },
+  settings: { sensitivity: 0.7, v: 2, latencyMs: 120, octaveFriendly: false, noteLabels: 'letters', view: 'falling', volume: 0.8, dailyGoalMin: 10, unlockAll: false, inputMode: 'auto' },
 });
 
 let state;
 try { state = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || '{}')); state.settings = Object.assign(defaults().settings, state.settings); }
 catch { state = defaults(); }
+// v2: the microphone got more sensitive by default
+if ((state.settings.v || 1) < 2) { state.settings.sensitivity = Math.max(state.settings.sensitivity, 0.7); state.settings.v = 2; }
 
 export const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 export const settings = () => state.settings;

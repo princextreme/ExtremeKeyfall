@@ -1,13 +1,13 @@
 // Extreme Keyfall — screens and navigation.
-import { COURSE, ALL_LESSONS, findLesson } from './songs.js?v=3';
-import { buildPiece, rangeFor, midiToName, midiToLetter, whiteIndex, isBlack, midiToSolfege } from './music.js?v=3';
-import * as audio from './audio.js?v=3';
-import * as input from './input.js?v=3';
-import * as store from './store.js?v=3';
-import { Player } from './player.js?v=3';
-import { drawFalling, drawSheet, fitCanvas } from './views.js?v=3';
-import { layoutKeys, drawKeyboard, hitTest, HAND_COLORS, shade } from './keyboard.js?v=3';
-import { handsSVG } from './hands.js?v=3';
+import { COURSE, ALL_LESSONS, findLesson } from './songs.js?v=4';
+import { buildPiece, rangeFor, midiToName, midiToLetter, whiteIndex, isBlack, midiToSolfege } from './music.js?v=4';
+import * as audio from './audio.js?v=4';
+import * as input from './input.js?v=4';
+import * as store from './store.js?v=4';
+import { Player } from './player.js?v=4';
+import { drawFalling, drawSheet, fitCanvas } from './views.js?v=4';
+import { layoutKeys, drawKeyboard, hitTest, HAND_COLORS, shade } from './keyboard.js?v=4';
+import { handsSVG } from './hands.js?v=4';
 
 const app = document.getElementById('app');
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -321,11 +321,33 @@ screens.play = (arg) => {
     if (ok) { chip.textContent = '🎤 Listening'; chip.className = 'input-chip ok'; }
     else { chip.textContent = '👆 Screen keys (mic off)'; chip.className = 'input-chip warn'; toast(input.mic.error, 4000); }
   }
+  const heardChip = (txt) => { const c = $('#input-chip'); if (c && input.mic.status === 'on') { c.textContent = '🎤 ' + txt; c.className = 'input-chip ok pulse'; clearTimeout(heardChip.t); heardChip.t = setTimeout(() => (c.className = 'input-chip ok'), 250); } };
+  let micOnsetId = 0;
+  const offOnset = input.onMicOnset(() => { lastMicOnset = performance.now(); micOnsetId++; micCheck(); });
+  onLeave(offOnset);
+  // Ask the mic whether the notes we are waiting for were just struck.
+  function micCheck() {
+    if (!player || !running || input.mic.status !== 'on') return;
+    const since = input.mic.input.sinceOnset();
+    if (since > 0.45) return;
+    if (player.mode === 'wait' && player.currentStep && player.pending.size) {
+      const before = player.stepIdx, cur = player.currentStep;
+      player.chordCheck((w) => input.mic.input.struckNotes(w));
+      if (player.stepIdx !== before) {
+        for (const n of cur.notes) flash.set(n.midi, { color: '#2fbf71', until: performance.now() + 250 });
+        heardChip('Heard ' + cur.notes.map((n) => midiToName(n.midi)).join(' + ') + ' ✓');
+        updateHands();
+      }
+    } else if (player.mode === 'play') {
+      const got = player.micStrike((w) => input.mic.input.struckNotes(w), since, micOnsetId);
+      if (got) { feedback('perfect'); heardChip('Heard it ✓'); updateHands(); }
+    }
+  }
   const offNote = input.onNote((e) => {
     if (!player || !running) return;
-    if (e.source === 'mic') lastMicOnset = performance.now();
+    if (e.source === 'mic') { lastMicOnset = performance.now(); heardChip('Heard ' + midiToName(e.midi)); micCheck(); }
     const ago = Math.max(0, audio.getCtx().currentTime - e.time);
-    const r = player.input(e.midi, { ago, source: e.source });
+    const r = player.input(e.midi, { ago, source: e.source, clarity: e.clarity ?? 1 });
     if (r === 'ok') { flash.set(e.midi, { color: '#2fbf71', until: performance.now() + 250 }); if (st.mode === 'play') feedback('perfect'); }
     else if (r === 'wrong') { flash.set(e.midi, { color: '#e8457a', until: performance.now() + 350 }); feedback('wrong'); }
     updateHands();
@@ -348,11 +370,8 @@ screens.play = (arg) => {
       player.update(dt);
       practiceAcc += dt;
       if (practiceAcc > 10) { store.addPractice(practiceAcc); practiceAcc = 0; }
-      // chords through the mic
-      if (input.mic.status === 'on' && player.mode === 'wait' && player.currentStep && player.pending.size && performance.now() - lastMicOnset < 600) {
-        const cur = player.currentStep;
-        if (cur.notes.length > 1) { const before = player.stepIdx; player.chordCheck((w) => input.mic.input.presentNotes(w)); if (player.stepIdx !== before) updateHands(); }
-      }
+      // keep listening for the expected notes for a moment after each key strike
+      if (performance.now() - lastMicOnset < 450) micCheck();
       scene.beat = player.beat; scene.waiting = player.waiting && player.pending.size > 0;
       scene.targets = player.targets(); scene.currentIds = player.currentIds();
       $('#pstatus').textContent = player.beat < player.startBeat ? 'Get ready…' : scene.waiting ? 'Your turn! Play the lit key' : `Bar ${Math.max(1, Math.floor(player.beat / piece.beatsPerBar) + 1)} of ${piece.bars}`;
@@ -630,7 +649,7 @@ screens.mic = () => {
   $$('#inmode button').forEach((b) => (b.onclick = () => { store.setSetting('inputMode', b.dataset.v); syncV(); }));
   let raf = 0;
   const off = input.onNote((e) => {
-    if (e.midi === 60) { $('#midc-check').innerHTML = 'Test: play <b>Middle C</b> ✅ Heard it!'; $('#midc-check').classList.add('ok'); }
+    if (e.midi % 12 === 0) { $('#midc-check').innerHTML = 'Test: play <b>Middle C</b> ✅ Heard a C!'; $('#midc-check').classList.add('ok'); }
   });
   $('#mic-start').onclick = async () => {
     if (await input.startMic()) {
@@ -638,7 +657,8 @@ screens.mic = () => {
       const tick = () => {
         const lv = input.mic.input.level, p = input.mic.input.pitch;
         $('#lvl').style.width = Math.min(100, Math.sqrt(lv) * 260) + '%';
-        if (p && p.clarity > 0.75) {
+        if (input.mic.input.sinceOnset() < 0.45 && input.mic.input.struckNotes([48, 60, 72]).length) { $('#midc-check').innerHTML = 'Test: play <b>Middle C</b> ✅ Heard a C!'; $('#midc-check').classList.add('ok'); }
+        if (p && p.clarity > 0.6) {
           $('#tn').textContent = midiToName(p.midi);
           $('#needle').style.left = 50 + p.cents + '%';
           $('#tf').textContent = `${p.freq.toFixed(1)} Hz`;

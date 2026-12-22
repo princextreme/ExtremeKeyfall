@@ -1,7 +1,7 @@
 // One place where every kind of input (microphone, MIDI keyboard, screen keys, computer keys) arrives.
-import { MicInput } from './pitch.js?v=3';
-import * as audio from './audio.js?v=3';
-import { settings } from './store.js?v=3';
+import { MicInput } from './pitch.js?v=4';
+import * as audio from './audio.js?v=4';
+import { settings } from './store.js?v=4';
 
 const listeners = new Set();
 export const onNote = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
@@ -11,6 +11,9 @@ function emit(midi, source, extra = {}) {
 }
 
 // ---- Microphone ----
+const onsetListeners = new Set();
+/** Called whenever the microphone hears a key being struck (even if its pitch is unclear). */
+export const onMicOnset = (fn) => { onsetListeners.add(fn); return () => onsetListeners.delete(fn); };
 export const mic = { input: null, status: 'off', error: '' };
 export async function startMic() {
   if (mic.status === 'on') return true;
@@ -21,6 +24,7 @@ export async function startMic() {
     mic.input.sensitivity = settings().sensitivity;
     await mic.input.start();
     mic.input.on((e) => {
+      if (e.type === 'onset') { if (!audio.anySelfSounding()) for (const fn of onsetListeners) fn(e); return; }
       if (audio.isSelfSounding(e.midi)) return; // that was the app's own sound
       emit(e.midi, 'mic', { time: e.time, clarity: e.clarity });
     });

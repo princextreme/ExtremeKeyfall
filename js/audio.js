@@ -1,5 +1,5 @@
 // Sound engine: a small synthesized piano, metronome clicks and reward sounds.
-import { midiToFreq } from './music.js?v=3';
+import { midiToFreq } from './music.js?v=4';
 
 let ctx = null;
 let master = null;

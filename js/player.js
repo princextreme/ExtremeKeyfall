@@ -85,22 +85,25 @@ export class Player {
     this.waiting = false;
     this.on.step?.(this.currentStep);
   }
-  matches(n, midi) { return this.octaveFriendly ? ((n.midi - midi) % 12 + 12) % 12 === 0 : n.midi === midi; }
+  matches(n, midi, octaveOk = false) { return this.octaveFriendly || octaveOk ? ((n.midi - midi) % 12 + 12) % 12 === 0 : n.midi === midi; }
 
   /** A note was played. ago = seconds since it was played (0 for instant inputs). Returns 'ok' | 'wrong' | 'ignored'. */
-  input(midi, { ago = 0, source = 'screen' } = {}) {
+  input(midi, { ago = 0, source = 'screen', clarity = 1 } = {}) {
     if (this.finished || this.mode === 'listen' || this.beat < this.startBeat - 0.6) return 'ignored';
+    // The microphone can hear a note an octave off (overtones), so any octave counts there.
+    const oct = source === 'mic';
+    const unsure = source === 'mic' && clarity < 0.88; // don't punish a fuzzy guess
     if (this.mode === 'wait') {
       const cur = this.currentStep;
       if (!cur) return 'ignored';
       if (this.beat < cur.t - 0.75) return 'ignored';
-      const hit = cur.notes.find((n) => this.pending.has(n.id) && this.matches(n, midi));
+      const hit = cur.notes.find((n) => this.pending.has(n.id) && this.matches(n, midi, oct));
       if (hit) {
         this.pending.delete(hit.id); this.results.set(hit.id, 'hit');
         if (!this.pending.size) { this.stats.correct++; this.advance(); }
         return 'ok';
       }
-      if (cur.notes.some((n) => this.matches(n, midi)) || this.recentlyDone(midi)) return 'ignored';
+      if (cur.notes.some((n) => this.matches(n, midi, oct)) || this.recentlyDone(midi, oct) || unsure) return 'ignored';
       this.stats.wrong++;
       return 'wrong';
     }
@@ -111,7 +114,7 @@ export class Player {
     for (const st of this.steps) {
       if (st.t > at + 1.2) break;
       for (const n of st.notes) {
-        if (this.results.has(n.id) || !this.matches(n, midi)) continue;
+        if (this.results.has(n.id) || !this.matches(n, midi, oct)) continue;
         const d = Math.abs(n.t - at) / this.bps; // seconds
         if (d < bestD) { bestD = d; best = n; }
       }
@@ -123,12 +126,40 @@ export class Player {
       while (this.currentStep && this.currentStep.notes.every((n) => this.results.has(n.id))) this.advance();
       return 'ok';
     }
+    if (unsure) return 'ignored';
     this.stats.wrong++;
     return 'wrong';
   }
-  recentlyDone(midi) {
+  recentlyDone(midi, oct = false) {
     const prev = this.steps[this.stepIdx - 1];
-    return !!prev && prev.notes.some((n) => this.matches(n, midi));
+    return !!prev && prev.notes.some((n) => this.matches(n, midi, oct));
+  }
+  /**
+   * Play-along with the microphone: a key was struck `ago` seconds ago. Ask the mic which of
+   * the notes due around then it can hear (present(midis) -> midis) and score them.
+   */
+  micStrike(present, ago, onsetId) {
+    if (this.mode !== 'play' || this.finished) return 0;
+    this.strikeMarks = this.strikeMarks || new Set();
+    const at = this.beat - (ago + this.latencyMs / 1000) * this.bps;
+    const cands = [];
+    for (const st of this.steps) {
+      if (st.t > at + 0.45 * this.bps + 0.01) break;
+      for (const n of st.notes) if (!this.results.has(n.id) && Math.abs(n.t - at) / this.bps <= 0.45) cands.push(n);
+    }
+    if (!cands.length) return 0;
+    const heard = new Set(present([...new Set(cands.map((n) => n.midi))]));
+    let c = 0;
+    cands.sort((a, b) => Math.abs(a.t - at) - Math.abs(b.t - at));
+    for (const n of cands) {
+      const key = onsetId + ':' + n.midi;
+      if (!heard.has(n.midi) || this.strikeMarks.has(key)) continue;
+      this.strikeMarks.add(key);
+      const grade = Math.abs(n.t - at) / this.bps <= 0.16 ? 'hit' : 'good';
+      this.results.set(n.id, grade); this.stats[grade === 'hit' ? 'perfect' : 'good']++; c++;
+    }
+    while (this.currentStep && this.currentStep.notes.every((n) => this.results.has(n.id))) this.advance();
+    return c;
   }
   /** For chords heard through the mic: mark every pending note the mic can hear. */
   chordCheck(present) {
