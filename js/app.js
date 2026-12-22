@@ -1,13 +1,13 @@
 // Extreme Keyfall — screens and navigation.
-import { COURSE, ALL_LESSONS, findLesson } from './songs.js';
-import { buildPiece, rangeFor, midiToName, midiToLetter, whiteIndex, isBlack, midiToSolfege } from './music.js';
-import * as audio from './audio.js';
-import * as input from './input.js';
-import * as store from './store.js';
-import { Player } from './player.js';
-import { drawFalling, drawSheet, fitCanvas } from './views.js';
-import { layoutKeys, drawKeyboard, hitTest, HAND_COLORS, shade } from './keyboard.js';
-import { handsSVG } from './hands.js';
+import { COURSE, ALL_LESSONS, findLesson } from './songs.js?v=3';
+import { buildPiece, rangeFor, midiToName, midiToLetter, whiteIndex, isBlack, midiToSolfege } from './music.js?v=3';
+import * as audio from './audio.js?v=3';
+import * as input from './input.js?v=3';
+import * as store from './store.js?v=3';
+import { Player } from './player.js?v=3';
+import { drawFalling, drawSheet, fitCanvas } from './views.js?v=3';
+import { layoutKeys, drawKeyboard, hitTest, HAND_COLORS, shade } from './keyboard.js?v=3';
+import { handsSVG } from './hands.js?v=3';
 
 const app = document.getElementById('app');
 const $ = (sel, root = document) => root.querySelector(sel);

@@ -1,5 +1,5 @@
 // Piano keyboard drawing + hit testing (canvas).
-import { isBlack, midiToLetter, midiToSolfege } from './music.js';
+import { isBlack, midiToLetter, midiToSolfege } from './music.js?v=3';
 
 export const HAND_COLORS = { rh: '#4fa8ff', lh: '#4fdc8a' };
 

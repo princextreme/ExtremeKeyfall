@@ -1,6 +1,6 @@
 // Listening to a real piano through the microphone.
 // NoteDetector is pure (no browser APIs) so it can be tested with generated tones.
-import { freqToMidiFloat, midiToFreq } from './music.js';
+import { freqToMidiFloat, midiToFreq } from './music.js?v=3';
 
 export function yin(buf, sr, minF = 50, maxF = 2200, threshold = 0.15) {
   const tauMax = Math.min(Math.floor(sr / minF), buf.length >> 1);

@@ -1,7 +1,7 @@
 // One place where every kind of input (microphone, MIDI keyboard, screen keys, computer keys) arrives.
-import { MicInput } from './pitch.js';
-import * as audio from './audio.js';
-import { settings } from './store.js';
+import { MicInput } from './pitch.js?v=3';
+import * as audio from './audio.js?v=3';
+import { settings } from './store.js?v=3';
 
 const listeners = new Set();
 export const onNote = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
