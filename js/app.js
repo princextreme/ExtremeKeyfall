@@ -6,7 +6,7 @@ import * as input from './input.js';
 import * as store from './store.js';
 import { Player } from './player.js';
 import { drawFalling, drawSheet, fitCanvas } from './views.js';
-import { layoutKeys, drawKeyboard, hitTest, HAND_COLORS } from './keyboard.js';
+import { layoutKeys, drawKeyboard, hitTest, HAND_COLORS, shade } from './keyboard.js';
 import { handsSVG } from './hands.js';
 
 const app = document.getElementById('app');
@@ -248,7 +248,7 @@ screens.play = (arg) => {
       mode: st.mode, hands: st.hands, tempo: st.tempo, latencyMs: set.latencyMs, octaveFriendly: set.octaveFriendly,
       metronome: st.metronome, loop: st.loop,
       on: {
-        auto: (n, dur) => { audio.playNote(n.midi, { velocity: 0.55, dur: Math.max(0.15, dur * 0.95) }); flash.set(n.midi, { color: HAND_COLORS[n.hand] + '99', until: performance.now() + dur * 900 }); },
+        auto: (n, dur) => { audio.playNote(n.midi, { velocity: 0.55, dur: Math.max(0.15, dur * 0.95) }); flash.set(n.midi, { color: shade(HAND_COLORS[n.hand], 0.35), until: performance.now() + dur * 900 }); },
         countTick: (n, accent) => { audio.click(accent); scene.countdown = Math.ceil(n); setTimeout(() => { if (scene.countdown === Math.ceil(n)) scene.countdown = 0; }, 450); },
         click: (accent) => audio.click(accent),
         step: () => updateHands(),

@@ -95,7 +95,7 @@ export function fingerBadge(ctx, x, y, r, finger, color) {
 }
 
 export function shade(hex, amt) {
-  const n = parseInt(hex.slice(1), 16);
+  const n = parseInt(hex.slice(1, 7), 16);
   let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
   const f = (c) => Math.max(0, Math.min(255, Math.round(amt < 0 ? c * (1 + amt) : c + (255 - c) * amt)));
   return '#' + ((1 << 24) + (f(r) << 16) + (f(g) << 8) + f(b)).toString(16).slice(1);
